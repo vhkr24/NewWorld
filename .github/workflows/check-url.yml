@@ -1,0 +1,37 @@
+name: Website Status Check
+
+on:
+  workflow_dispatch:  # Allows manual triggering
+  schedule:
+    - cron: '0 0 * * *'  # Runs daily at midnight UTC
+
+jobs:
+  check-websites:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check website statuses
+        run: |
+          # List of URLs to check (replace with your URLs)
+          declare -a urls=(
+            "https://childcareestimator.wisconsin.gov"
+            "https://google.com"
+            "https://github.com"
+          )
+
+          fail_flag=false
+          for url in "${urls[@]}"; do
+            response=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "$url")
+            if [ "$response" -ge 200 ] && [ "$response" -lt 400 ]; then
+              echo "✅ $url is UP (HTTP $response)"
+            else
+              echo "❌ $url is DOWN (HTTP $response)"
+              fail_flag=true
+            fi
+          done
+
+          if [ "$fail_flag" = true ]; then
+            exit 1
+          fi
