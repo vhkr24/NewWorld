@@ -1,0 +1,25 @@
+name: Check Website Status
+
+on:
+  workflow_dispatch:  # Allows manual triggering
+  schedule:
+    - cron: '0 * * * *'  # Runs every hour
+
+jobs:
+  check-website:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check website status
+        run: |
+          URL="https://childcareestimator.wisconsin.gov/"   
+          
+          # Get HTTP status code
+          STATUS=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 $URL)
+          
+          # Check if status is successful (2xx or 3xx)
+          if [[ $STATUS -ge 200 && $STATUS -lt 400 ]]; then
+            echo "✅ Website is UP - Status: $STATUS"
+          else
+            echo "❌ Website is DOWN - Status: $STATUS"
+            exit 1  # Fail the workflow
+          fi
