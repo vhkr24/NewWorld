@@ -9,29 +9,12 @@ jobs:
   check-website:
     runs-on: ubuntu-latest
     steps:
-      - name: Check if it's 5 AM Chicago time
-        shell: pwsh
-        run: |
-          # Get Chicago time zone
-          $chicagoTZ = [System.TimeZoneInfo]::FindSystemTimeZoneById('America/Chicago')
-          $utcNow = [DateTime]::UtcNow
-          $chicagoTime = [System.TimeZoneInfo]::ConvertTimeFromUtc($utcNow, $chicagoTZ)
-          Write-Host "Current Chicago time: $chicagoTime"
-
-          # Check if it's 5 AM
-          if ($chicagoTime.Hour -eq 5 -and $chicagoTime.Minute -eq 0) {
-            Write-Host "It's 5 AM Chicago time. Proceeding with website check."
-          } else {
-            Write-Host "Skipping because it's not 5 AM Chicago time."
-            exit 0
-          }
-
       - name: Check website status
         shell: pwsh
         run: |
           $url = "https://childcareestimator.wisconsin.gov"  # Replace with your URL
           try {
-            $response = Invoke-WebRequest -Uri $url -Method Head -TimeoutSec 10 -SkipCertificateCheck
+            $response = Invoke-WebRequest -Uri $url -Method Get -TimeoutSec 10 -SkipCertificateCheck
             $statusCode = $response.StatusCode
             if ($statusCode -ge 200 -and $statusCode -lt 400) {
               Write-Host "✅ Website is UP - Status: $statusCode"
