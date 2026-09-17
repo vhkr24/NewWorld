@@ -1,0 +1,53 @@
+name: Watch Visa Bulletin - October 2026
+
+on:
+  workflow_dispatch:  # Allows manual triggering
+  schedule:
+    - cron: '0 * * * *'  # Runs hourly
+
+permissions:
+  actions: write  # needed so the job can disable this workflow once the page is live
+
+jobs:
+  check-bulletin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check if the October 2026 Visa Bulletin page is published
+        id: check
+        run: |
+          URL="https://travel.state.gov/content/travel/en/legal/visa-law0/visa-bulletin/2027/visa-bulletin-for-october-2026.html"
+
+          RESPONSE=$(curl -sL --max-time 20 -w "\n%{http_code}\n%{url_effective}" "$URL")
+          STATUS=$(echo "$RESPONSE" | tail -n2 | head -n1)
+          EFFECTIVE_URL=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d' | sed '$d')
+
+          echo "HTTP status: $STATUS"
+          echo "Effective URL: $EFFECTIVE_URL"
+
+          LIVE=false
+          if [ "$STATUS" = "200" ] && [ "$EFFECTIVE_URL" = "$URL" ]; then
+            if echo "$BODY" | grep -qi "Visa Bulletin For October 2026"; then
+              LIVE=true
+            fi
+          fi
+
+          echo "live=$LIVE" >> "$GITHUB_OUTPUT"
+
+          if [ "$LIVE" = "false" ]; then
+            echo "Page not published yet (or redirected away from the requested URL) - will check again next run."
+          fi
+
+      - name: Disable this workflow so it stops polling
+        if: steps.check.outputs.live == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/visa-bulletin-october-2026-watch.yml/disable"
+
+      - name: Fail this run to trigger a GitHub notification email
+        if: steps.check.outputs.live == 'true'
+        run: |
+          echo "The October 2026 Visa Bulletin page is now live:"
+          echo "https://travel.state.gov/content/travel/en/legal/visa-law0/visa-bulletin/2027/visa-bulletin-for-october-2026.html"
+          exit 1
